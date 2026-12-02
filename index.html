@@ -6089,15 +6089,16 @@ function boneFront(g, L, S, dir, mv, w, breathe) {
   const leg = (dx, lift, mir) => { g.save(); g.translate(dx, -lift); boneLeg(g, S, 0, lift * .004, false, mir); g.restore(); };
   leg(-40, liftL, true); leg(40, liftR, false);
   const neck = bpAt(tn, T, TB.neck[0], TB.neck[1]), sL = bpAt(tn, T, TB.shL[0], TB.shL[1]), sR = bpAt(tn, T, TB.shR[0], TB.shR[1]);
-  const swA = mv ? Math.sin(w) * .14 : breathe * .02;
+  // 정면에서 팔을 앞뒤로 흔들면 화면에선 좌우가 아니라 팔이 짧아졌다 길어져 보임 → 각도는 고정, 세로 길이와 팔꿈치 굽힘으로 표현 (왼팔은 오른다리와 같은 박자)
+  const swL = mv ? Math.sin(w) : 0, swR = -swL;
   // 양팔은 같은 조각을 쓰되 화면 왼쪽 팔은 좌우 반전 → 주먹이 서로 마주 보는 진짜 양팔 (각도는 둘 다 '바깥으로' 기준)
   // 무기 팔(오른손): 앞=화면 왼쪽, 뒤=화면 오른쪽 · 방패 팔: 반대편
-  const arm = (pt, leftSide, a1, a2, held, hA, hP) => { g.save(); g.translate(pt[0], pt[1] + 6); if (leftSide) g.scale(-1, 1); boneArm(g, S, 'R', a1, a2, held, hA, false, hP); g.restore(); };
-  if (!front) arm(sL, true, -.14 + swA, .1, 'shieldB', 0, F.shieldB);
+  const arm = (pt, leftSide, a1, a2, held, hA, hP, sw) => { g.save(); g.translate(pt[0], pt[1] + 6); if (leftSide) g.scale(-1, 1); g.translate(0, -4 * Math.abs(sw || 0)); g.scale(1, 1 - .18 * Math.abs(sw || 0)); boneArm(g, S, 'R', a1 + breathe * .015, a2, held, hA, false, hP); g.restore(); };
+  if (!front) arm(sL, true, -.14, .1, 'shieldB', 0, F.shieldB, swL * .5);
   g.save(); g.scale(1, 1 + breathe * .008); bpDraw(g, tn, T, 0, false); g.restore();
   g.save(); g.translate(neck[0], neck[1] + 12); bpDraw(g, front ? 'headF' : 'headB', H, breathe * .015, false); g.restore();
-  if (front) { arm(sL, true, -.12 + swA, -.05, 'weapon', Math.PI / 2 - .2); arm(sR, false, -.12 - swA, -.25, 'shieldF', .25, F.shieldF); }
-  else arm(sR, false, -.12 - swA, -.05, 'weapon', Math.PI / 2 - .2);
+  if (front) { arm(sL, true, -.12, -.05, 'weapon', Math.PI / 2 - .08, null, swL); arm(sR, false, -.12, -.25, 'shieldF', .25, F.shieldF, swR * .5); }
+  else arm(sR, false, -.12, -.05, 'weapon', Math.PI / 2 - .08, null, swR);
 }
 
 // 전설 「룬산의 왕」: 발밑 금빛 룬 고리 + 몸을 감싸는 푸른 룬 오라 + 떠오르는 빛 입자
