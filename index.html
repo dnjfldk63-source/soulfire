@@ -6071,9 +6071,10 @@ function drawBone(g, k, x, y, s, t, o) {
   const kneeB = mv ? Math.max(0, -Math.sin(w + 1.1)) * .95 : 0, kneeF = mv ? Math.max(0, Math.sin(w + 1.1)) * .95 : 0;
   g.save(); g.translate(-22, 0); boneLeg(g, S, mv ? .5 * sw : .06, kneeB, true); g.restore();
   g.save(); g.translate(18, 0); boneLeg(g, S, mv ? -.5 * sw : -.05, kneeF, false); g.restore();
-  atBody(0, 0, () => { g.save(); g.scale(1, 1 + breathe * .008); bpDraw(g, 'torso', T, 0, false); g.restore(); });
+  // 먼 쪽 팔(무기): 가까운 어깨 바로 뒤에 붙여 몸통 '뒤'에 그림 — 옆에서 보면 두 어깨는 거의 겹쳐 있음
   const wArm = A >= 0 ? atkArm : (mv ? .32 * sw + .1 : .14 + breathe * .03), wFore = A >= 0 ? atkFore : (mv ? -.2 - .15 * sw : -.3);
-  atBody(shB[0] + 10, shB[1] + 8, () => boneArm(g, S, 'L', wArm, wFore, 'weapon', Math.PI / 2 - .35, true));
+  atBody(shF[0] - 30, shF[1] + 4, () => boneArm(g, S, 'L', wArm, wFore, 'weapon', Math.PI / 2 - .35, true));
+  atBody(0, 0, () => { g.save(); g.scale(1, 1 + breathe * .008); bpDraw(g, 'torso', T, 0, false); g.restore(); });
   atBody(neck[0] - 6, neck[1] + 14, () => bpDraw(g, 'head', S.head, (A >= 0 ? lean * -.5 : 0) + breathe * .02 + (mv ? sw * .03 : 0), false));
   const sA = A >= 0 ? -.2 : (mv ? -.45 - .18 * sw : -.5 + breathe * .02), sF = A >= 0 ? -1.3 : -1.15;
   atBody(shF[0] - 8, shF[1] + 10, () => boneArm(g, S, 'R', sA, sF, 'shield', -sA - sF - .1, false));
@@ -6088,13 +6089,14 @@ function boneFront(g, L, S, dir, mv, w, breathe) {
   leg(-34, liftL, true); leg(34, liftR, false);
   const neck = bpAt(tn, T, TB.neck[0], TB.neck[1]), sL = bpAt(tn, T, TB.shL[0], TB.shL[1]), sR = bpAt(tn, T, TB.shR[0], TB.shR[1]);
   const swA = mv ? Math.sin(w) * .14 : breathe * .02;
+  // 양팔은 같은 조각을 쓰되 화면 왼쪽 팔은 좌우 반전 → 주먹이 서로 마주 보는 진짜 양팔 (각도는 둘 다 '바깥으로' 기준)
   // 무기 팔(오른손): 앞=화면 왼쪽, 뒤=화면 오른쪽 · 방패 팔: 반대편
-  const wpn = front ? sL : sR, shd = front ? sR : sL, out = front ? 1 : -1;
-  if (!front) { g.save(); g.translate(shd[0], shd[1] + 6); boneArm(g, S, 'L', -.12 * out - swA, .1, 'shieldB', 0, false, F.shieldB); g.restore(); }
+  const arm = (pt, leftSide, a1, a2, held, hA, hP) => { g.save(); g.translate(pt[0], pt[1] + 6); if (leftSide) g.scale(-1, 1); boneArm(g, S, 'R', a1, a2, held, hA, false, hP); g.restore(); };
+  if (!front) arm(sL, true, -.14 + swA, .1, 'shieldB', 0, F.shieldB);
   g.save(); g.scale(1, 1 + breathe * .008); bpDraw(g, tn, T, 0, false); g.restore();
   g.save(); g.translate(neck[0], neck[1] + 12); bpDraw(g, front ? 'headF' : 'headB', H, breathe * .015, false); g.restore();
-  g.save(); g.translate(wpn[0], wpn[1] + 6); boneArm(g, S, 'L', .12 * out + swA, -.05, 'weapon', Math.PI / 2 + .25 * out, false); g.restore();
-  if (front) { g.save(); g.translate(shd[0], shd[1] + 6); boneArm(g, S, 'R', -.12 - swA, -.25, 'shieldF', .25, false, F.shieldF); g.restore(); }
+  if (front) { arm(sL, true, -.12 + swA, -.05, 'weapon', Math.PI / 2 - .2); arm(sR, false, -.12 - swA, -.25, 'shieldF', .25, F.shieldF); }
+  else arm(sR, false, -.12 - swA, -.05, 'weapon', Math.PI / 2 - .2);
 }
 
 // 전설 「룬산의 왕」: 발밑 금빛 룬 고리 + 몸을 감싸는 푸른 룬 오라 + 떠오르는 빛 입자
