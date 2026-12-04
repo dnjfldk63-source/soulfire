@@ -5982,8 +5982,8 @@ for (const k of Object.keys(TURN_DATA)) { const im = new Image(); im.onload = ()
 // 씨프·엔지니어 외형별로 들어감(목록은 DIR_DATA 키). 없는 캐릭터·외형은 위아래로 움직여도 옆모습 그대로
 const DIR_DATA = window.DIR_DATA || {}; // 위아래 걷기 그림은 dir_data.js에 따로
 const DIRS = {}, VDIR_MS = 160;
-function turnImg(k) { const D = dirOf(k); return TURN[k] ? { im: TURN[k], ax: TURN_AX[k] || .5 } : D ? D.F[0] : null; }
-function dirOf(k) { if (DIRS[k] !== undefined) return DIRS[k]; if (!DIR_DATA[k]) return (DIRS[k] = null); const o = DIRS[k] = {}; for (const d of ['F', 'B']) o[d] = DIR_DATA[k][d].map(([u, ax]) => { const im = new Image(); im.decoding = 'async'; im.src = u; return { im, ax }; }); return o; }
+function turnImg(k) { const D = dirOf(k); return TURN[k] && !(BONE_OFF[k] && D) ? { im: TURN[k], ax: TURN_AX[k] || .5 } : D ? D.F[0] : null; }
+function dirOf(k) { if (DIRS[k] !== undefined) return DIRS[k]; if (!DIR_DATA[k]) return (DIRS[k] = null); const o = DIRS[k] = {}; for (const d of ['F', 'B']) o[d] = DIR_DATA[k][d].map(([u, ax, fy, sc]) => { const im = new Image(); im.decoding = 'async'; im.src = u; return { im, ax, fy: fy || 1, sc: sc || 1 }; }); return o; }
 function drawSprite(g, k, x, y, s, t, o) {
   const A = o.atk == null ? -1 : o.atk, walking = o.moving && A < 0 && WALK[k];
   const M = walking ? WALK_META[k] : SPR_META[k], img = walking ? WALK[k] : SPR[k];
@@ -6012,10 +6012,10 @@ function drawSprite(g, k, x, y, s, t, o) {
   if (walking) { const ph = ((o.walk || 0) % TAU + TAU) % TAU / TAU * M.f.length, nf = M.f[(Math.floor(ph) + 1) % M.f.length], fr = ph - Math.floor(ph); if (fr > .35) { g.save(); g.globalAlpha *= (fr - .35) * .55; g.drawImage(img, nf.sx, 0, nf.w, nf.h, nf.ox * u, nf.oy * u, nf.w * u, nf.h * u); g.restore(); } }
   const tier = o.enh ? enhTier(o.enh) : null;
   if (tier && sideW > .5) drawWeaponGlow(g, k, walking, M.f.indexOf(f), f, u, tier, t, img);
-  if (tk && ta > .01 && sideW > .01) { const f0 = SPR_META[k].f[0], uI = u / (walking ? SPR_META[k].h / M.h : 1), th = f0.h * uI, tw = th * tk.im.width / tk.im.height; if (tk.im.width) { g.globalAlpha = a0 * ta * sideW; g.scale((.8 + .2 * ta) / fx0, 1); g.drawImage(tk.im, -tw * tk.ax, -th, tw, th); } }
+  if (tk && ta > .01 && sideW > .01) { const f0 = SPR_META[k].f[0], uI = u / (walking ? SPR_META[k].h / M.h : 1), th = f0.h * uI * (tk.sc || 1), tw = th * tk.im.width / tk.im.height; if (tk.im.width) { g.globalAlpha = a0 * ta * sideW; g.scale((.8 + .2 * ta) / fx0, 1); g.drawImage(tk.im, -tw * tk.ax, -th * (tk.fy || 1), tw, th); } }
   g.restore();
   // 위아래 자세: 뒤집기·기울기 없이 발 기준으로 그림 (이전 자세와 0.16초 동안 겹쳐서 부드럽게 전환)
-  if (vCur || vPrev) { const uI = u / (walking ? SPR_META[k].h / M.h : 1); for (const [pi, w] of [[vPrev, wPrev], [vCur, wCur]]) { if (!pi || w < .01 || !pi.im.width) continue; const th = SPR_META[k].f[0].h * uI, tw = th * pi.im.width / pi.im.height; g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a0 * w; g.drawImage(pi.im, -tw * pi.ax, -th, tw, th); g.restore(); } }
+  if (vCur || vPrev) { const uI = u / (walking ? SPR_META[k].h / M.h : 1); for (const [pi, w] of [[vPrev, wPrev], [vCur, wCur]]) { if (!pi || w < .01 || !pi.im.width) continue; const th = SPR_META[k].f[0].h * uI * (pi.sc || 1), tw = th * pi.im.width / pi.im.height; g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a0 * w; g.drawImage(pi.im, -tw * pi.ax, -th * (pi.fy || 1), tw, th); g.restore(); } }
 }
 // ───────── 본(뼈대) 애니메이션: 드워프 (외형별 부위 세트 · 옆/앞/뒤) ─────────
 // 부위 그림(제미나이)을 뼈대에 붙여 각도로 움직임. 크기·회전 중심은 기본 드워프 부위 기준 비율로 맞춤
@@ -6035,7 +6035,8 @@ const BN = {
 };
 const BPART = { uarmR: 'uarm', uarmL: 'uarm', farmR: 'farm', farmL: 'farm' };
 const boneBase = k => (k || '').split('~')[0];
-const boneReady = k => { const L = BONE[boneBase(k)]; if (!L) return false; const S = L.side; return !!(S.head && S.torso && S.uarmR && S.farmR && S.uarmL && S.farmL && S.thigh && S.shin && S.weapon && S.shield); };
+const BONE_OFF = { kok: 1 }; // 프레임 그림으로 바꾼 외형
+const boneReady = k => { if (BONE_OFF[boneBase(k)]) return false; const L = BONE[boneBase(k)]; if (!L) return false; const S = L.side; return !!(S.head && S.torso && S.uarmR && S.farmR && S.uarmL && S.farmL && S.thigh && S.shin && S.weapon && S.shield); };
 const boneFB = (k, d) => { const L = BONE[boneBase(k)], F = L && L.fb; return F && (d === 'F' ? F.headF && F.torsoF && F.shieldF : F.headB && F.torsoB && F.shieldB) ? F : null; };
 // 부위 하나: 기본 부위 크기에 맞춘 배율로 회전 중심에 맞춰 그림
 // 회전 중심: 머리는 수염이 길수록 그림이 길어지므로 얼굴 기준(가로폭 비율)으로 목 위치를 잡음
