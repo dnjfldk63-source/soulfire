@@ -6015,7 +6015,7 @@ function drawSprite(g, k, x, y, s, t, o) {
   if (tk && ta > .01 && sideW > .01) { const f0 = SPR_META[k].f[0], uI = u / (walking ? SPR_META[k].h / M.h : 1), th = f0.h * uI * (tk.sc || 1), tw = th * tk.im.width / tk.im.height; if (tk.im.width) { g.globalAlpha = a0 * ta * sideW; g.scale((.8 + .2 * ta) / fx0, 1); g.drawImage(tk.im, -tw * tk.ax, -th * (tk.fy || 1), tw, th); } }
   g.restore();
   // 위아래 자세: 뒤집기·기울기 없이 발 기준으로 그림 (이전 자세와 0.16초 동안 겹쳐서 부드럽게 전환)
-  if (vCur || vPrev) { const uI = u / (walking ? SPR_META[k].h / M.h : 1); for (const [pi, w] of [[vPrev, wPrev], [vCur, wCur]]) { if (!pi || w < .01 || !pi.im.width) continue; const th = SPR_META[k].f[0].h * uI * (pi.sc || 1), tw = th * pi.im.width / pi.im.height; g.save(); g.translate(x, y); g.scale(s, s); g.globalAlpha = a0 * w; g.drawImage(pi.im, -tw * pi.ax, -th * (pi.fy || 1), tw, th); g.restore(); } }
+  if (vCur || vPrev) { const uI = u / (walking ? SPR_META[k].h / M.h : 1); for (const [pi, w] of [[vPrev, wPrev], [vCur, wCur]]) { if (!pi || w < .01 || !pi.im.width) continue; const th = SPR_META[k].f[0].h * uI * (pi.sc || 1), tw = th * pi.im.width / pi.im.height; g.save(); g.translate(x, y); g.scale(s, s); if (o.moving && BONE_OFF[tkey]) { const st = Math.sin(wph * TAU * 2), sw = Math.sin(wph * TAU); g.translate(0, -Math.abs(st) * th * .045); g.rotate(sw * .05); } g.globalAlpha = a0 * w; g.drawImage(pi.im, -tw * pi.ax, -th * (pi.fy || 1), tw, th); g.restore(); } }
 }
 // ───────── 본(뼈대) 애니메이션: 드워프 (외형별 부위 세트 · 옆/앞/뒤) ─────────
 // 부위 그림(제미나이)을 뼈대에 붙여 각도로 움직임. 크기·회전 중심은 기본 드워프 부위 기준 비율로 맞춤
