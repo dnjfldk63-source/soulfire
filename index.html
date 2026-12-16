@@ -4374,7 +4374,7 @@ const KOK_SKILLS = {
       burst(P.x + Math.cos(a0) * R * .55, P.y + Math.sin(a0) * R * .55, '#c9a46a', 22, 220, .5, 4); shake = Math.max(shake, 6); SFX.boom();
     } },
   kHammer: { cls: 'kok', name: '룬 망치', type: '액티브', icon: '⚒',
-    n: [1, 1, 2, 2, 3], R: [150, 168, 186, 208, 232], m: [.48, .56, .66, .78, .92], cdv: [1, .92, .85, .78, .7],
+    n: [1, 1, 2, 2, 3], R: [150, 168, 186, 208, 232], m: [.41, .48, .56, .66, .78], cdv: [1, .92, .85, .78, .7],
     desc(l) { return `룬 망치 ${pickL(this.n, l)}개를 불러내요. 망치는 시전한 자리를 중심으로 빙글빙글 돌며 점점 넓게 퍼져 나가(최대 반경 ${pickL(this.R, l)}) 닿는 적을 모두 꿰뚫어 공격력의 ${pct(pickL(this.m, l))} 피해를 줘요.${l >= SK_AW ? ' 각성: 반대 방향으로 도는 망치가 함께 나와요.' : ''} ${pickL(this.cdv, l)}초마다`; },
     cd(l) { return pickL(this.cdv, l); },
     cast(l) {
@@ -4384,12 +4384,12 @@ const KOK_SKILLS = {
       SFX.whirl();
     } },
   kAnvil: { cls: 'kok', name: '모루 낙하', type: '투척', icon: '⏏',
-    n: [1, 1, 1, 2, 2], r: [80, 88, 96, 106, 118], m: [2.2, 2.55, 2.95, 3.4, 3.95], cdv: [6, 5.6, 5.2, 4.8, 4.4],
-    desc(l) { return `가까운 적 머리 위로 거대한 모루 ${pickL(this.n, l) + (l >= SK_AW ? 2 : 0)}개를 떨어뜨려요. 반경 ${pickL(this.r, l)}에 공격력의 ${pct(pickL(this.m, l))} 피해와 0.8초 기절, 떨어진 자리는 2.5초 동안 흔들려 위의 적에게 0.3초마다 공격력의 ${pct(pickL(this.m, l) * .12)} 피해를 줘요.${l >= SK_AW ? ' 각성: 모루가 2개 더 떨어져요.' : ''} ${pickL(this.cdv, l)}초마다`; },
+    n: [1, 1, 1, 2, 2], r: [80, 88, 96, 106, 118], m: [1.87, 2.17, 2.5, 2.9, 3.35], cdv: [6, 5.6, 5.2, 4.8, 4.4],
+    desc(l) { return `가까운 적 머리 위로 거대한 모루 ${pickL(this.n, l) + (l >= SK_AW ? 1 : 0)}개를 떨어뜨려요. 반경 ${pickL(this.r, l)}에 공격력의 ${pct(pickL(this.m, l))} 피해와 0.8초 기절, 떨어진 자리는 2.5초 동안 흔들려 위의 적에게 0.3초마다 공격력의 ${pct(pickL(this.m, l) * .12)} 피해를 줘요.${l >= SK_AW ? ' 각성: 모루가 1개 더 떨어져요.' : ''} ${pickL(this.cdv, l)}초마다`; },
     cd(l) { return pickL(this.cdv, l); },
     cast(l) {
       const ts = mobs.filter(m => m.hp > 0 && !m.air && Math.hypot(m.x - P.x, m.y - P.y) < 420 && inView(m)).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)); if (!ts.length) return false; kokGritUse();
-      const n = pickL(this.n, l) + (l >= SK_AW ? 2 : 0), dmg = kPW() * pickL(this.m, l);
+      const n = pickL(this.n, l) + (l >= SK_AW ? 1 : 0), dmg = kPW() * pickL(this.m, l);
       for (let k = 0; k < n; k++) { const t = ts[k % ts.length]; KOKO.push({ k: 'anvil', x: t.x + (k >= ts.length ? rand(-40, 40) : 0), y: t.y + (k >= ts.length ? rand(-30, 30) : 0), r: pickL(this.r, l), t: -k * .12, fall: .45, dmg }); }
     } },
   kCounter: { cls: 'kok', name: '반격 태세', type: '강화', icon: '⛨',
@@ -4411,7 +4411,7 @@ const KOK_SKILLS = {
 const KOK_AWAKEN = {
   kSlam: { name: '여진', desc: '내려친 뒤 더 넓은 여진이 한 번 더 터져요' },
   kHammer: { name: '심판의 망치', desc: '반대 방향으로 도는 망치가 함께 나와요' },
-  kAnvil: { name: '모루 폭우', desc: '모루가 2개 더 떨어져요' },
+  kAnvil: { name: '모루 폭우', desc: '모루가 1개 더 떨어져요' },
   kCounter: { name: '가시 방벽', desc: '버티는 동안 때린 적에게 바로바로 반격해요' },
   kFury: { name: '꺾이지 않는 자', desc: '생명력 30% 아래에선 받는 피해 -20%' },
   kShout: { name: '천둥 함성', desc: '함성에 적이 0.8초 기절해요' },
