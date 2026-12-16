@@ -1139,6 +1139,10 @@ const SETS = {
     names: { weapon: '심연의 송곳니', helm: '선봉장의 뿔관', armor: '심연 흑요갑', boots: '재의 발걸음', ring: '심연의 인장', amulet: '그라무르의 심장' },
     b3: '치명타 확률 +10%, 치명타 피해 +40%', b6: '공격력 +25%, 치명타 시 12% 확률로 메테오 낙하', cls6: { mik: '엔지니어: 지뢰가 블랙홀로 (빨아들인 뒤 대폭발)', chae: '씨프: 부채 단검을 두 번 던져요', min: '위자드: 화염구 +3개, 화염구 속도 +50%' } },
 };
+SETS.blood.cls6.kok = '드워프: 대지 강타 범위 +30%, 각성 없이도 여진이 터지고, 기술 피해 +15%';
+SETS.frost.cls6.kok = '드워프: 반격 태세 중 받는 피해 감소 60%→75%, 끝날 때 폭발이 적을 빙결';
+SETS.chrono.cls6.kok = '드워프: 룬 망치 +1개, 룬 망치 재사용 대기시간 -20%';
+SETS.abyss.cls6.kok = '드워프: 모루 낙하가 흑요석 모루로 (떨어진 자리가 용암이 되어 진동 피해 2배)';
 const SET_LOOK = { chrono: { rgb: '95,224,208', f: '' }, blood: { rgb: '255,90,74', f: 'hue-rotate(-25deg) saturate(1.7)' }, frost: { rgb: '120,210,255', f: 'hue-rotate(180deg) saturate(1.3)' }, abyss: { rgb: '190,100,255', f: 'hue-rotate(250deg) saturate(1.5)' } };
 const ihex = it => it && it.set ? SETS[it.set].col : RAR[it ? it.r : 0].hex;
 const irgb = it => it && it.set ? SET_LOOK[it.set].rgb : ['214,210,202', '98,168,255', '244,212,77', '255,138,42', '63,224,127', '216,180,106'][it ? it.r : 0];
@@ -4348,14 +4352,15 @@ const kokFuryAs = () => { const l = kokFuryLv(); return l ? Math.floor(kokLost()
 // 투지가 가득 차 있으면 이번 기술 피해 +60% (시전 뒤 소모)
 let KOK_GM = 1;
 function kokGritUse() { if (P.cls !== 'kok' || (P.grit || 0) < KOK_GRIT) { KOK_GM = 1; return; } KOK_GM = 1.6; P.grit = 0; addText(P.x, P.y - 70, '투지 폭발!', '#ffb050', 16); rings.push({ x: P.x, y: P.y, t: 0, life: .4, r: 70, col: '255,170,70' }); }
-const kPW = () => PW() * KOK_GM;
+const kokSet = k => P.cls === 'kok' && !!(S.setFx && S.setFx[k]);
+const kPW = () => PW() * KOK_GM * (kokSet('blood6') ? 1.15 : 1);
 function kokStun(m, t) { if (m.hp <= 0) return; t *= m.boss ? .4 : 1; if (!(m.stunT > 0)) addText(m.x, m.y - m.r - 12, '기절', '#ffe08a', 12); m.stunT = Math.max(m.stunT || 0, t); m.kbx = m.kby = 0; }
 function kokHit(m, dmg, src, kb = 1) { const k0 = DSRC; DSRC = src; damageMob(m, dmg, true, false, kb); DSRC = k0; }
 // 받는 피해 처리(hurtPlayer 안, 방어력 계산 전 원래 피해 기준)
 function kokHurt(dmg, src) {
   if (P.cls !== 'kok') return dmg;
   P.grit = Math.min(KOK_GRIT, (P.grit || 0) + 7 + dmg / Math.max(1, S.maxHp) * 160);
-  if (P.counterT > 0) { P.counterAcc = (P.counterAcc || 0) + dmg; dmg *= .4; if (P.counterAw && src && src.hp > 0 && GT - (P.counterRefl || 0) > .15) { P.counterRefl = GT; kokHit(src, dmg * .75 + kPW() * .3, 'kCounter', .5); } }
+  if (P.counterT > 0) { P.counterAcc = (P.counterAcc || 0) + dmg; dmg *= kokSet('frost6') ? .25 : .4; if (P.counterAw && src && src.hp > 0 && GT - (P.counterRefl || 0) > .15) { P.counterRefl = GT; kokHit(src, dmg * .75 + kPW() * .3, 'kCounter', .5); } }
   if (P.ult && P.ult.k === 'kok') { P.ult.acc = (P.ult.acc || 0) + dmg; dmg *= .5; }
   if (skLv('kFury') >= SK_AW && P.hp < S.maxHp * .3) dmg *= .8;
   return dmg;
@@ -4366,20 +4371,20 @@ const KOK_SKILLS = {
     desc(l) { return `가까운 적 쪽 부채꼴(반경 ${pickL(this.r, l)})을 망치로 내려쳐 공격력의 ${pct(pickL(this.m, l))} 피해를 주고 ${pickL(this.st, l)}초 기절시켜요.${l >= SK_AW ? ' 각성: 0.35초 뒤 더 넓은 여진이 한 번 더 터져요.' : ''} ${pickL(this.cdv, l)}초마다`; },
     cd(l) { return pickL(this.cdv, l); },
     cast(l) {
-      const t = nearestMob(pickL(this.r, l) + 70); if (!t) return false; kokGritUse();
-      const a0 = Math.atan2(t.y - P.y, t.x - P.x), R = pickL(this.r, l), dmg = kPW() * pickL(this.m, l), st = pickL(this.st, l); P.face = a0; P.atkA = 0;
+      const R = pickL(this.r, l) * (kokSet('blood6') ? 1.3 : 1), t = nearestMob(R + 70); if (!t) return false; kokGritUse();
+      const a0 = Math.atan2(t.y - P.y, t.x - P.x), dmg = kPW() * pickL(this.m, l), st = pickL(this.st, l); P.face = a0; P.atkA = 0;
       KOKO.push({ k: 'slam', x: P.x, y: P.y, a: a0, r: R, t: 0, life: .4 });
       for (const m of mobs) { if (m.hp <= 0) continue; const dx = m.x - P.x, dy = m.y - P.y, d = Math.hypot(dx, dy); if (d < R + m.r && Math.abs(angDiff(Math.atan2(dy, dx), a0)) < .95) { kokHit(m, dmg, 'kSlam', 1.6); kokStun(m, st); } }
-      if (l >= SK_AW) KOKO.push({ k: 'after', x: P.x + Math.cos(a0) * R * .5, y: P.y + Math.sin(a0) * R * .5, r: R * 1.15, t: -.35, life: .4, dmg: dmg * .7, st: st * .6 });
+      if (l >= SK_AW || kokSet('blood6')) KOKO.push({ k: 'after', x: P.x + Math.cos(a0) * R * .5, y: P.y + Math.sin(a0) * R * .5, r: R * 1.15, t: -.35, life: .4, dmg: dmg * .7, st: st * .6 });
       burst(P.x + Math.cos(a0) * R * .55, P.y + Math.sin(a0) * R * .55, '#c9a46a', 22, 220, .5, 4); shake = Math.max(shake, 6); SFX.boom();
     } },
   kHammer: { cls: 'kok', name: '룬 망치', type: '액티브', icon: '⚒',
     n: [1, 1, 2, 2, 3], R: [150, 168, 186, 208, 232], m: [.41, .48, .56, .66, .78], cdv: [1, .92, .85, .78, .7],
     desc(l) { return `룬 망치 ${pickL(this.n, l)}개를 불러내요. 망치는 시전한 자리를 중심으로 빙글빙글 돌며 점점 넓게 퍼져 나가(최대 반경 ${pickL(this.R, l)}) 닿는 적을 모두 꿰뚫어 공격력의 ${pct(pickL(this.m, l))} 피해를 줘요.${l >= SK_AW ? ' 각성: 반대 방향으로 도는 망치가 함께 나와요.' : ''} ${pickL(this.cdv, l)}초마다`; },
-    cd(l) { return pickL(this.cdv, l); },
+    cd(l) { return pickL(this.cdv, l) * (kokSet('chrono6') ? .8 : 1); },
     cast(l) {
       if (!nearestMob(pickL(this.R, l) + 60)) return false; kokGritUse();
-      const n = pickL(this.n, l), R = pickL(this.R, l), dmg = kPW() * pickL(this.m, l), a0 = rand(0, TAU);
+      const n = pickL(this.n, l) + (kokSet('chrono6') ? 1 : 0), R = pickL(this.R, l), dmg = kPW() * pickL(this.m, l), a0 = rand(0, TAU);
       let q = 0; for (let k = 0; k < n; k++) { KOKO.push({ k: 'ham', own: 1, cx: P.x, cy: P.y, a0, dir: 1, R, t: -q++ * .16, life: 1.9, dmg, hit: new Map(), tr: [] }); if (l >= SK_AW) KOKO.push({ k: 'ham', own: 1, cx: P.x, cy: P.y, a0: a0 + Math.PI, dir: -1, R, t: -q++ * .16, life: 1.9, dmg, hit: new Map(), tr: [] }); }
       SFX.whirl();
     } },
@@ -4390,7 +4395,7 @@ const KOK_SKILLS = {
     cast(l) {
       const ts = mobs.filter(m => m.hp > 0 && !m.air && Math.hypot(m.x - P.x, m.y - P.y) < 420 && inView(m)).sort((a, b) => Math.hypot(a.x - P.x, a.y - P.y) - Math.hypot(b.x - P.x, b.y - P.y)); if (!ts.length) return false; kokGritUse();
       const n = pickL(this.n, l) + (l >= SK_AW ? 1 : 0), dmg = kPW() * pickL(this.m, l);
-      for (let k = 0; k < n; k++) { const t = ts[k % ts.length]; KOKO.push({ k: 'anvil', x: t.x + (k >= ts.length ? rand(-40, 40) : 0), y: t.y + (k >= ts.length ? rand(-30, 30) : 0), r: pickL(this.r, l), t: -k * .12, fall: .45, dmg }); }
+      for (let k = 0; k < n; k++) { const t = ts[k % ts.length]; KOKO.push({ k: 'anvil', x: t.x + (k >= ts.length ? rand(-40, 40) : 0), y: t.y + (k >= ts.length ? rand(-30, 30) : 0), r: pickL(this.r, l), t: -k * .12, fall: .45, dmg, lava: kokSet('abyss6') ? 1 : 0 }); }
     } },
   kCounter: { cls: 'kok', name: '반격 태세', type: '강화', icon: '⛨',
     m: [1.6, 1.9, 2.2, 2.6, 3.1], ret: [1, 1.2, 1.4, 1.6, 1.9], cdv: [8, 7.5, 7, 6.5, 6],
@@ -4420,7 +4425,7 @@ Object.assign(SKILLS, KOK_SKILLS); Object.assign(AWAKEN, KOK_AWAKEN);
 function migrateKok() { if (P.cls !== 'kok') return; let n = 0; for (const id of Object.keys(P.sk || {})) { const K = SKILLS[id]; if (K && !K.cls && K.type !== '패시브') { n += P.sk[id]; delete P.sk[id]; delete P.skT[id]; } } if (n) { P.spts = (P.spts || 0) + n; showBanner('드워프 전용 기술', `예전 기술 ${n}포인트를 돌려받았어요 · 가방 → 기술 탭에서 새 망치 기술을 배워 보세요`, 4); calc(); } }
 function kokTick(dt) {
   if (P.counterT > 0) { P.counterT -= dt; if (Math.random() < .4) fx.push({ x: P.x + rand(-18, 18), y: P.y - rand(6, 40), vx: 0, vy: -30, t: 0, life: .4, col: '#cfe0ff', size: 2.2 });
-    if (P.counterT <= 0 && !P.dead) { const dmg = (P.counterM || 0) + (P.counterAcc || 0) * (P.counterRet || 1); for (const m of mobs) if (m.hp > 0 && Math.hypot(m.x - P.x, m.y - P.y) < 160 + m.r) kokHit(m, dmg, 'kCounter', 2.2);
+    if (P.counterT <= 0 && !P.dead) { const dmg = (P.counterM || 0) + (P.counterAcc || 0) * (P.counterRet || 1); const fz = kokSet('frost6'); for (const m of mobs) if (m.hp > 0 && Math.hypot(m.x - P.x, m.y - P.y) < 160 + m.r) { kokHit(m, dmg, 'kCounter', 2.2); if (fz && m.hp > 0 && !m.boss) { if (!(m.frz > 0)) addText(m.x, m.y - m.r - 10, '빙결', '#9fe8ff', 13); m.frz = Math.max(m.frz || 0, 1.5); m.kbx = m.kby = 0; } }
       KOKO.push({ k: 'shout', x: P.x, y: P.y, r: 160, t: 0, life: .45, col: '255,200,120' }); burst(P.x, P.y - 10, '#ffd080', 30, 260, .5, 4); shake = Math.max(shake, 7); SFX.boom(); if (P.counterAcc > 0) addText(P.x, P.y - 60, '반격 ' + fmt(Math.round(dmg)), '#ffd080', 15); P.counterAcc = 0; } }
   for (const m of mobs) if (m.tauntT && m.tauntT < GT) { m.tauntT = 0; m.tauntO = null; }
   for (const o of KOKO) {
@@ -4436,7 +4441,7 @@ function kokTick(dt) {
       if (o.t >= o.fall && !o.landed) { o.landed = 1; o.t2 = 0;
         if (!o.fake) for (const m of mobs) if (m.hp > 0 && Math.hypot(m.x - o.x, m.y - o.y) < o.r + m.r) { kokHit(m, o.dmg, 'kAnvil', 1.2); kokStun(m, .8); }
         addSfx('boom', o.x, o.y - 6, o.r * 1.6, .4, { rot: rand(0, TAU), g0: .4, g1: 1.15, n: 1, a: .7 }); rings.push({ x: o.x, y: o.y, t: 0, life: .4, r: o.r * 1.2, col: '200,170,120' }); burst(o.x, o.y, '#8a7a66', 26, 240, .6, 4.5); shake = Math.max(shake, 8); SFX.boom(); }
-      if (o.landed) { o.t2 += dt; o.tick = (o.tick || 0) - dt; if (!o.fake && o.tick <= 0) { o.tick = .3; for (const m of mobs) if (m.hp > 0 && Math.hypot(m.x - o.x, m.y - o.y) < o.r + m.r) kokHit(m, o.dmg * .12, 'kAnvil', 0); }
+      if (o.landed) { o.t2 += dt; o.tick = (o.tick || 0) - dt; if (!o.fake && o.tick <= 0) { o.tick = .3; for (const m of mobs) if (m.hp > 0 && Math.hypot(m.x - o.x, m.y - o.y) < o.r + m.r) kokHit(m, o.dmg * (o.lava ? .24 : .12), 'kAnvil', 0); }
         if (Math.random() < .3) fx.push({ x: o.x + rand(-o.r, o.r), y: o.y + rand(-o.r, o.r) * .6, vx: 0, vy: -rand(20, 60), t: 0, life: .4, col: '#9a8a70', size: rand(2, 3.5) });
         if (o.t2 > 2.5) o.done = 1; }
     } else if (o.k === 'after') {
@@ -4477,6 +4482,7 @@ function kokDraw() {
         ell(o.x, o.y + 4, o.r * (.4 + .6 * p), o.r * .32 * (.4 + .6 * p), `rgba(0,0,0,${.15 + .3 * p})`);
         if (!kokFxDraw('anvil', o.x, hy - W * .3, W, 1, false)) kokAnvil(ctx, o.x, hy, 1.25); }
       else { const f = Math.max(0, 1 - o.t2 / 2.5);
+        if (o.lava) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .8 * f; const lg = ctx.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r); lg.addColorStop(0, 'rgba(255,150,40,.9)'); lg.addColorStop(.6, 'rgba(230,60,10,.55)'); lg.addColorStop(1, 'rgba(120,20,0,0)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.ellipse(o.x, o.y, o.r, o.r * .55, 0, 0, TAU); ctx.fill(); ctx.restore(); }
         kokFxDraw('slam', o.x, o.y - o.r * .1, o.r * 1.5 * (1 + o.t2 * .12), Math.min(1, (1.2 - o.t2) * 1.4), true);
         ctx.save(); ctx.globalAlpha = .35 * f; ctx.strokeStyle = '#d8c090'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const rr = o.r * ((o.t2 * 1.6 + k / 3) % 1); ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * .45, 0, 0, TAU); ctx.stroke(); } ctx.restore();
         if (o.t2 < .6 && !kokFxDraw('anvil', o.x, o.y - W * .3, W, 1 - o.t2 / .6, false)) { ctx.save(); ctx.globalAlpha = 1 - o.t2 / .6; kokAnvil(ctx, o.x, o.y, 1.25); ctx.restore(); } }
