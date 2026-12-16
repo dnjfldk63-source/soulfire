@@ -4380,7 +4380,7 @@ const KOK_SKILLS = {
     cast(l) {
       if (!nearestMob(pickL(this.R, l) + 60)) return false; kokGritUse();
       const n = pickL(this.n, l), R = pickL(this.R, l), dmg = kPW() * pickL(this.m, l), a0 = rand(0, TAU);
-      for (let k = 0; k < n; k++) { KOKO.push({ k: 'ham', cx: P.x, cy: P.y, a0: a0 + k / n * TAU, dir: 1, R, t: 0, life: 2.2, dmg, hit: new Map(), tr: [] }); if (l >= SK_AW) KOKO.push({ k: 'ham', cx: P.x, cy: P.y, a0: a0 + (k + .5) / n * TAU, dir: -1, R, t: 0, life: 2.2, dmg, hit: new Map(), tr: [] }); }
+      let q = 0; for (let k = 0; k < n; k++) { KOKO.push({ k: 'ham', own: 1, cx: P.x, cy: P.y, a0, dir: 1, R, t: -q++ * .16, life: 1.9, dmg, hit: new Map(), tr: [] }); if (l >= SK_AW) KOKO.push({ k: 'ham', own: 1, cx: P.x, cy: P.y, a0: a0 + Math.PI, dir: -1, R, t: -q++ * .16, life: 1.9, dmg, hit: new Map(), tr: [] }); }
       SFX.whirl();
     } },
   kAnvil: { cls: 'kok', name: '모루 낙하', type: '투척', icon: '⏏',
@@ -4426,7 +4426,8 @@ function kokTick(dt) {
   for (const o of KOKO) {
     o.t += dt;
     if (o.k === 'ham') {
-      const p = Math.min(1, o.t / o.life), rr = 14 + (o.R - 14) * p, a = o.a0 + o.dir * o.t * 5.2;
+      if (o.t < 0) continue; if (!o.rel) { o.rel = 1; if (o.own) { o.cx = P.x; o.cy = P.y; } }
+      const p = Math.min(1, o.t / o.life), rr = 10 + (o.R - 10) * p, a = o.a0 + o.dir * o.t * 10;
       o.x = o.cx + Math.cos(a) * rr; o.y = o.cy + Math.sin(a) * rr * .78; o.spin = (o.spin || 0) + dt * 16 * o.dir;
       o.tr.push([o.x, o.y]); if (o.tr.length > 7) o.tr.shift();
       if (!o.fake) for (const m of mobs) { if (m.hp <= 0) continue; if (Math.hypot(m.x - o.x, m.y - o.y) < m.r + 16) { const last = o.hit.get(m); if (last == null || o.t - last > .45) { o.hit.set(m, o.t); kokHit(m, o.dmg, 'kHammer', .5); burst(o.x, o.y - 14, '#bfe6ff', 5, 120, .3, 2.5); } } }
@@ -4464,19 +4465,19 @@ function kokFxDraw(k, x, y, w, alpha, add, rot) { const im = kokFxImg(k); if (!i
 function kokDraw() {
   for (const o of KOKO) {
     if (o.k === 'ham') {
-      const f = Math.min(1, o.t / .15, (o.life - o.t) / .25);
+      if (o.t < 0 || !o.tr.length) continue; const f = Math.min(1, o.t / .15, (o.life - o.t) / .25);
       ctx.save(); ctx.globalAlpha = f; ctx.globalCompositeOperation = 'lighter';
       for (let i = 1; i < o.tr.length; i++) { const [x0, y0] = o.tr[i - 1], [x1, y1] = o.tr[i]; ctx.strokeStyle = `rgba(120,200,255,${i / o.tr.length * .45})`; ctx.lineWidth = 3 + i * 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x0, y0 - 16); ctx.lineTo(x1, y1 - 16); ctx.stroke(); }
       const gl = ctx.createRadialGradient(o.x, o.y - 16, 0, o.x, o.y - 16, 30); gl.addColorStop(0, 'rgba(140,210,255,.55)'); gl.addColorStop(1, 'rgba(140,210,255,0)'); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(o.x, o.y - 16, 30, 0, TAU); ctx.fill();
       ctx.restore();
       if (!kokFxDraw('hammer', o.x, o.y - 16, 46, f, false, o.spin)) { ctx.save(); ctx.globalAlpha = f; kokHammerShape(ctx, o.x, o.y - 16, o.spin, 1.05, '150,210,255'); ctx.restore(); }
     } else if (o.k === 'anvil') {
-      const W = o.r * 1.5;
+      const W = o.r * .85;
       if (!o.landed) { if (o.t < 0) continue; const p = o.t / o.fall, hy = o.y - 420 * (1 - p * p);
         ell(o.x, o.y + 4, o.r * (.4 + .6 * p), o.r * .32 * (.4 + .6 * p), `rgba(0,0,0,${.15 + .3 * p})`);
         if (!kokFxDraw('anvil', o.x, hy - W * .3, W, 1, false)) kokAnvil(ctx, o.x, hy, 1.25); }
       else { const f = Math.max(0, 1 - o.t2 / 2.5);
-        kokFxDraw('slam', o.x, o.y - o.r * .15, o.r * 2.4 * (1 + o.t2 * .15), Math.min(1, (1.2 - o.t2) * 1.4), true);
+        kokFxDraw('slam', o.x, o.y - o.r * .1, o.r * 1.5 * (1 + o.t2 * .12), Math.min(1, (1.2 - o.t2) * 1.4), true);
         ctx.save(); ctx.globalAlpha = .35 * f; ctx.strokeStyle = '#d8c090'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const rr = o.r * ((o.t2 * 1.6 + k / 3) % 1); ctx.beginPath(); ctx.ellipse(o.x, o.y, rr, rr * .45, 0, 0, TAU); ctx.stroke(); } ctx.restore();
         if (o.t2 < .6 && !kokFxDraw('anvil', o.x, o.y - W * .3, W, 1 - o.t2 / .6, false)) { ctx.save(); ctx.globalAlpha = 1 - o.t2 / .6; kokAnvil(ctx, o.x, o.y, 1.25); ctx.restore(); } }
     } else if (o.k === 'slam') {
@@ -4522,7 +4523,7 @@ function kokUltTick(U, dt) {
 // 멀티: 다른 드워프의 기술 연출(피해 없음)
 function kokRemote(o, k, T, f) {
   if (k === 'kSlam') { KOKO.push({ k: 'slam', x: o.x, y: o.y, a: f, r: 140, t: 0, life: .4, fake: 1 }); burst(o.x + Math.cos(f) * 70, o.y + Math.sin(f) * 70, '#c9a46a', 14, 200, .45, 4); return true; }
-  if (k === 'kHammer') { const a0 = rand(0, TAU); for (let i = 0; i < 2; i++) KOKO.push({ k: 'ham', cx: o.x, cy: o.y, a0: a0 + i * Math.PI, dir: 1, R: 200, t: 0, life: 2.2, dmg: 0, hit: new Map(), tr: [], fake: 1 }); return true; }
+  if (k === 'kHammer') { const a0 = rand(0, TAU); for (let i = 0; i < 2; i++) KOKO.push({ k: 'ham', cx: o.x, cy: o.y, a0, dir: 1, R: 200, t: -i * .16, life: 1.9, dmg: 0, hit: new Map(), tr: [], fake: 1 }); return true; }
   if (k === 'kAnvil') { T.slice(0, 2).forEach((p, i) => KOKO.push({ k: 'anvil', x: p.x, y: p.y, r: 96, t: -i * .12, fall: .45, dmg: 0, fake: 1 })); return true; }
   if (k === 'kCounter') { KOKO.push({ k: 'shout', x: o.x, y: o.y, r: 120, t: 0, life: .5, col: '200,220,255', fake: 1 }); return true; }
   if (k === 'kShout') { KOKO.push({ k: 'shout', x: o.x, y: o.y, r: 260, t: 0, life: .55, fake: 1 });
