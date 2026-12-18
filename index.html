@@ -739,7 +739,7 @@ body.touch #recallBar{bottom:calc(env(safe-area-inset-bottom,0px) + 150px)}
 'use strict';
 const $ = s => document.querySelector(s);
 const cv = $('#game'), ctx = (() => {
-  let on = 0; try { const q = location.search.match(/[?&]gl=([01])/); if (q) localStorage.setItem('sf_gl', q[1]); on = localStorage.getItem('sf_gl') !== '0'; } catch (e) { }
+  let on = 0; try { const q = location.search.match(/[?&]gl=([01])/); if (q) localStorage.setItem('sf_gl', q[1]); const sv = localStorage.getItem('sf_gl'), ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); on = sv ? sv !== '0' : !ios; } catch (e) { }
   if (on) { try { const g = GL2D(cv); if (g) { window.__GL = g; cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => location.reload()); return g; } } catch (e) { console.warn('GL2D 실패', e); } }
   const c = cv.getContext('2d'); if (!c) { try { localStorage.setItem('sf_gl', '0'); } catch (e) { } location.reload(); } return c;
 })();
@@ -1216,7 +1216,7 @@ const mini = $('#mini'), mctx = mini.getContext('2d');
 const TOUCH = matchMedia('(pointer:coarse)').matches;
 if (TOUCH) document.body.classList.add('touch');
 let W = 0, H = 0, DPR = 1, SCALE = 1, MINI = 150;
-var DBG = {};
+var DBG = {}; try { const v = localStorage.getItem('sf_atmos'); DBG.a = v ? v === '0' : !!(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0); } catch (e) { }
 var PERF_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
 function resize() {
   DPR = Math.min(DBG.r || 1.5, window.devicePixelRatio || 1);
@@ -7778,6 +7778,7 @@ function renderPanel0() {
     } else if (tab === 'set') {
       body = `<div class="mis setp"><div class="lbl">소리</div>
         <div class="sr"><span>성능 표시</span><button class="btn" data-act="perfT">${PERF.on ? '켜짐' : '꺼짐'}</button><small style="color:#9a8f80">FPS·그리기 시간 (~ 키)</small></div>
+        <div class="sr"><span>빛·안개 효과</span><button class="btn" data-act="atmT">${DBG.a ? '꺼짐' : '켜짐'}</button><small style="color:#9a8f80">끄면 폰에서 더 부드러워요</small></div>
         <div class="sr"><span>효과음</span><button class="btn" data-act="sfxT">${SFX.on ? '켜짐' : '꺼짐'}</button><input type="range" min="0" max="1" step="0.05" value="${SFX.vol}" data-act2="sfxV" aria-label="효과음 음량"></div>
         <div class="sr"><span>배경음악</span><button class="btn" data-act="bgmT">${BGM.on ? '켜짐' : '꺼짐'}</button><input type="range" min="0" max="1" step="0.05" value="${BGM.vol}" data-act2="bgmV" aria-label="배경음악 음량"></div>
         <div class="lbl">게임</div><button class="btn" data-act="quitGame">저장하고 나가기</button><div class="note">진행 상황을 저장하고 첫 화면(계정 선택)으로 돌아가요.</div></div>`;
@@ -7858,6 +7859,7 @@ $('#panel').addEventListener('click', ev => {
   if (a === 'tab') { if (P._invTab !== b.dataset.tab) SFX.tick(); P._invTab = b.dataset.tab; sel = null; }
   if (a === 'petSel') { const k = b.dataset.k; P.pet = P.pet === k ? null : k; PET = null; calc(); save(); }
   if (a === 'perfT') { perfToggle(); }
+  if (a === 'atmT') { DBG.a = !DBG.a; try { localStorage.setItem('sf_atmos', DBG.a ? '0' : '1'); } catch (e) { } }
   if (a === 'sfxT') { SFX.toggle(); SFX.start(); }
   if (a === 'bgmT') { BGM.toggle(); if (BGM.on) bgmZone(); }
   if (a === 'quitGame') { save(true); b.disabled = true; b.textContent = '저장 중…'; const q0 = Date.now(), wq = () => (!cloudBusy || Date.now() - q0 > 5000) ? location.reload() : setTimeout(wq, 200); setTimeout(wq, 600); return; }
@@ -8503,7 +8505,7 @@ function perfTick(raw, upd, drw, js) {
     const B = [['g', '바닥'], ['m', '캐릭터·몹'], ['f', '효과·입자'], ['a', '빛·안개'], ['h', '메뉴'], ['r', '해상도1배'], ['x', '그리기끔']];
     const paint = () => { bx.innerHTML = B.map(([k, t]) => '<button type="button" data-k="' + k + '" class="' + (DBG[k] ? 'off' : '') + '">' + (DBG[k] ? '✕ ' : '') + t + '</button>').join('') + '<a href="?perf=1&gl=' + (ctx.isGL2D ? 0 : 1) + '">' + (ctx.isGL2D ? 'WebGL→끄기' : 'WebGL→켜기') + '</a>'; };
     paint();
-    const tap = e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.k; DBG[k] = !DBG[k];
+    const tap = e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.k; DBG[k] = !DBG[k]; if (k === 'a') try { localStorage.setItem('sf_atmos', DBG.a ? '0' : '1'); } catch (e2) { }
       if (k === 'r') { DBG.r = DBG.r ? 1 : 0; resize(); }
       if (k === 'h') document.body.classList.toggle('dbgNoHud', !!DBG.h);
       paint(); PERF.acc = { n: 0, raw: 0, upd: 0, drw: 0, js: 0, max: 0, long: 0 }; PERF.t0 = 0; };
