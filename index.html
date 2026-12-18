@@ -823,7 +823,7 @@ function GL2D(cv) {
   const mkTex = () => { const t = gl.createTexture(); scr(t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t; };
   const white = mkTex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   const lutTex = mkTex(), patDummy = mkTex(); gl.bindTexture(gl.TEXTURE_2D, patDummy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
-  const TEX = new WeakMap(); let texBytes = 0; const UPS = { n: 0, px: 0, lut: 0, log: null };
+  const TEX = new WeakMap(); let texBytes = 0; const UPS = { n: 0, px: 0, lut: 0, log: null, fill: null };
   const srcSize = s => [s.naturalWidth || s.videoWidth || s.width || 0, s.naturalHeight || s.videoHeight || s.height || 0];
   function texOf(src) {
     let e = TEX.get(src);
@@ -953,6 +953,7 @@ function GL2D(cv) {
   // 장치 좌표 삼각형 목록(tri: [x0,y0,x1,y1,x2,y2,...]) 그리기
   function emitTris(tri, sty) {
     const n = tri.length / 2; if (!n) return;
+    if (UPS.fill != null) for (let i = 0; i < tri.length; i += 6) UPS.fill += Math.abs((tri[i + 2] - tri[i]) * (tri[i + 5] - tri[i + 1]) - (tri[i + 4] - tri[i]) * (tri[i + 3] - tri[i + 1])) / 2;
     setState(sty.mode, sty.grad, sty.pat);
     room(n);
     if (sty.mode === 0) { for (let i = 0; i < tri.length; i += 2) vtx(tri[i], tri[i + 1], 0, 0, 0, sty.col); }
@@ -1068,6 +1069,7 @@ function GL2D(cv) {
     // 사용자 좌표 사각형 → 장치
     const A = S.a, B = S.b, C = S.c, D = S.d, x0 = A * x + C * y + S.e, y0 = B * x + D * y + S.f, ax = A * w, bx = B * w, cy = C * h, dy = D * h;
     const x1 = x0 + ax, y1 = y0 + bx, x2 = x1 + cy, y2 = y1 + dy, x3 = x0 + cy, y3 = y0 + dy;
+    if (UPS.fill != null) { const ar = Math.abs(ax * dy - bx * cy); UPS.fill += ar; if (UPS.big) { const k = (new Error().stack.split('\n')[4] || '').trim().replace(/\(file.*index.html|\(file.*_od.html/,'(').slice(3, 60); UPS.big[k] = (UPS.big[k] || 0) + ar; } }
     room(6); const s = slotOf(t);
     vtx(x0, y0, u0, v0, s, col); vtx(x1, y1, u1, v0, s, col); vtx(x2, y2, u1, v1, s, col);
     vtx(x0, y0, u0, v0, s, col); vtx(x2, y2, u1, v1, s, col); vtx(x3, y3, u0, v1, s, col);
@@ -1175,10 +1177,13 @@ const TOUCH = matchMedia('(pointer:coarse)').matches;
 if (TOUCH) document.body.classList.add('touch');
 let W = 0, H = 0, DPR = 1, SCALE = 1, MINI = 150;
 var PERF_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
-var PERF_CAP = PERF_TOUCH ? 1 : 1.5;
+var PERF_CAP = 1.5;
+if (PERF_TOUCH) { // 폰: 로그인 화면 장식 애니메이션 멈춤(필터 재계산이 무거움)
+  try { const st = document.createElement('style'); st.textContent = 'body.lowfx #title, body.lowfx #title *{animation:none!important} body.lowfx #title .embers{display:none}'; document.head.appendChild(st); document.body.classList.add('lowfx'); document.querySelectorAll('#title svg').forEach(v => v.pauseAnimations && v.pauseAnimations()); } catch (e) { }
+}
 // 프레임 감시: 4초 평균이 26ms(약 38fps)보다 느리면 해상도 한 단계 낮춤, 12ms보다 빠르게 20초 유지되면 한 단계 올림
 (() => { let t = performance.now(), acc = 0, n = 0, good = 0;
-  const steps = PERF_TOUCH ? [.75, 1, 1.25, 1.5] : [1, 1.25, 1.5];
+  const steps = [1, 1.25, 1.5];
   const loop = () => { const now = performance.now(), dt = now - t; t = now;
     if (dt < 250 && !document.hidden) { acc += dt; n++; }
     if (acc > 4000) { const avg = acc / n; acc = 0; n = 0;
@@ -8489,7 +8494,7 @@ function frame(now) {
   else if (!started) { GT += dt; P.walk = 0; }
   if (started && !NET.tickF) netTick(dt); NET.tickF = 0; // 컷신·창이 떠 있어도 멀티 동기화는 계속
   const pf1 = performance.now();
-  if (ZV) { const S0 = SCALE; SCALE = S0 * zvZoom(); draw(); SCALE = S0; } else draw();
+  if (ZV) { const S0 = SCALE; SCALE = S0 * zvZoom(); draw(); SCALE = S0; } else if (started || !PERF_TOUCH || (window.__tf = !window.__tf)) draw(); // 폰 로그인 화면 뒤 배경은 30fps
   const pf2 = performance.now();
   if (started) { window.__bgmT = (window.__bgmT || 0) - dt; if (window.__bgmT <= 0) { window.__bgmT = 1.5; bgmZone(); } }
   hudT -= dt; if (hudT <= 0 && started) { hudT = .08; updHud(); drawMini(); }
