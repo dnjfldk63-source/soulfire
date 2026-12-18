@@ -2,6 +2,7 @@
 <title>소울파이어</title>
 <script id="redir">if (/github\.io$/.test(location.hostname)) location.replace('https://soul-fire.onrender.com/' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>#perfBox .pdbg{pointer-events:auto;display:flex;flex-wrap:wrap;gap:4px;margin-top:6px} #perfBox .pdbg button,#perfBox .pdbg a{font:11px sans-serif;padding:5px 7px;border-radius:5px;border:1px solid #6a5a3a;background:#2a2016;color:#f0e0c0;text-decoration:none} #perfBox .pdbg button.off{background:#5a1a12;border-color:#c0503a} body.dbgNoHud > *:not(#game):not(#perfBox):not(script):not(style){visibility:hidden!important}</style>
 <style>html.lowfx #title, html.lowfx #title *{animation:none!important} html.lowfx #title .embers{display:none!important} #zvBlur{display:none} body.zv #zvBlur{display:block}</style>
 <script>(function(){ try { if (!(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) return; document.documentElement.classList.add('lowfx');
   var mo = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var ad = ms[i].addedNodes; for (var j = 0; j < ad.length; j++) { var n = ad[j]; if (n.nodeType !== 1) continue; if (n.tagName === 'animate' || n.tagName === 'animateTransform') n.remove(); else if (n.querySelectorAll) n.querySelectorAll('animate,animateTransform').forEach(function (x) { x.remove(); }); } } });
@@ -1215,9 +1216,10 @@ const mini = $('#mini'), mctx = mini.getContext('2d');
 const TOUCH = matchMedia('(pointer:coarse)').matches;
 if (TOUCH) document.body.classList.add('touch');
 let W = 0, H = 0, DPR = 1, SCALE = 1, MINI = 150;
+var DBG = {};
 var PERF_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
 function resize() {
-  DPR = Math.min(1.5, window.devicePixelRatio || 1);
+  DPR = Math.min(DBG.r || 1.5, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   SCALE = Math.min(W, H) < 560 ? 0.8 : 1;
@@ -7455,7 +7457,7 @@ function draw() {
   ctx.fillStyle = '#0b0c10'; ctx.fillRect(0, 0, vw, vh);
   ctx.setTransform(DPR * SCALE, 0, 0, DPR * SCALE, -camX * DPR * SCALE, -camY * DPR * SCALE);
   const x0 = Math.floor(camX / TS) - 1, y0 = Math.floor(camY / TS) - 1, x1 = Math.ceil((camX + vw) / TS) + 1, y1 = Math.ceil((camY + vh) / TS) + 1;
-  drawGround(x0, y0, x1, y1);
+  if (!DBG.g) drawGround(x0, y0, x1, y1);
   drawStructures();
   drawLoot();
   if (typeof wizGround === 'function') wizGround(); ultGround();
@@ -7475,7 +7477,7 @@ function draw() {
   while (CORPSES.length && GT - CORPSES[0].t0 > 2) CORPSES.shift(); for (const c of CORPSES) if (GT - c.t0 < c.life) ents.push({ x: c.x, y: c.y - 2, deco: () => drawCorpse(c) });
   ents.push(P); for (const a of allies) ents.push(a); for (const d of DECO) ents.push(d); pushWallSprites(ents, x0, y0, x1, y1); ents.sort((a, b) => a.y - b.y);
   const zvTl = ZV ? 42 * zvE() * ZV.tiltK * Math.PI / 180 : 0, zvBB = zvTl ? 1 + (1 / Math.cos(zvTl) - 1) * 1.15 : 1, zvRt = ZV ? -ZV.rot * zvE() * Math.PI / 180 : 0;
-  for (const e of ents) { const up = zvBB > 1.001 || Math.abs(zvRt) > .002; if (up) { const fy = e.y + (e.isMob ? e.r * .8 : e.deco ? 0 : 12), fx0 = e.deco ? (e.x != null ? e.x : P.x) : e.x; ctx.save(); ctx.translate(fx0, fy); ctx.rotate(zvRt); ctx.scale(1, zvBB); ctx.translate(-fx0, -fy); } e.deco ? e.deco() : e === P ? drawPlayer() : e.isAlly ? drawAlly(e) : drawMob(e); if (up) ctx.restore(); }
+  if (!DBG.m) for (const e of ents) { const up = zvBB > 1.001 || Math.abs(zvRt) > .002; if (up) { const fy = e.y + (e.isMob ? e.r * .8 : e.deco ? 0 : 12), fx0 = e.deco ? (e.x != null ? e.x : P.x) : e.x; ctx.save(); ctx.translate(fx0, fy); ctx.rotate(zvRt); ctx.scale(1, zvBB); ctx.translate(-fx0, -fy); } e.deco ? e.deco() : e === P ? drawPlayer() : e.isAlly ? drawAlly(e) : drawMob(e); if (up) ctx.restore(); }
   for (const q of sfx) { const k = q.t / q.life; fxDraw(q.k, q.x, q.y, q.w * (q.g0 + (q.g1 - q.g0) * k), q.rot + q.spin * q.t, q.a * Math.min(1, (1 - k) * 2.2), q.sq, 0, q.n); }
   for (const c of chains) { const k = 1 - c.t / .3; if (c.tes && ENG_IMG.fx_tes1 && ENG_IMG.fx_tes2) { const L = Math.hypot(c.x2 - c.x1, c.y2 - c.y1) + 12, v = (Math.floor(c.seed) + Math.floor(GT * 24)) % 2, im = v ? ENG_IMG.fx_tes2 : ENG_IMG.fx_tes1, H = Math.min(60, Math.max(28, L * .13)); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(c.x1, c.y1); ctx.rotate(Math.atan2(c.y2 - c.y1, c.x2 - c.x1)); if (Math.floor(GT * 24 + c.seed) % 3 === 0) ctx.scale(1, -1); ctx.globalAlpha = k; ctx.drawImage(im, -6, -H / 2, L, H); ctx.globalAlpha = k * .5; ctx.drawImage(im, -6, -H / 2, L, H); ctx.restore(); continue; } ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(c.x1, c.y1); for (let j = 1; j < 6; j++) { const f = j / 6; ctx.lineTo(c.x1 + (c.x2 - c.x1) * f + Math.sin(c.seed + j * 2.7) * 12, c.y1 + (c.y2 - c.y1) * f + Math.cos(c.seed + j * 1.9) * 12); } ctx.lineTo(c.x2, c.y2); ctx.strokeStyle = `rgba(159,196,255,${k * .35})`; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = `rgba(190,220,255,${k})`; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore(); }
   for (const z of strikes) if (FXI.bolt) { const k = 1 - z.t / .35, im = FXI.bolt, h = 300, w = h * im.width / im.height; fxDraw('bolt', z.x + 4, z.y - h / 2 + 10, w * (1 + (z.seed % 1) * .3), 0, k * 1.2, 1, h); fxDraw('shock', z.x, z.y, 110 * (1.3 - k * .6), 0, k); }
@@ -7487,19 +7489,19 @@ function draw() {
     if (p.kind === 'mace') { fxDraw('fireball', p.x - p.vx * .03, p.y - p.vy * .03, 46, Math.atan2(p.vy, p.vx) + FB_ROT, .75); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(GT * 14); ctx.strokeStyle = '#6a4a2a'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-12, 0); ctx.stroke(); circ(0, 0, 6.5, '#8d939c'); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU; circ(Math.cos(a) * 7.5, Math.sin(a) * 7.5, 2, '#d3d7de'); } circ(-2, -2, 2, '#e8ecf0'); ctx.restore(); continue; }
     if (p.kind === 'dagger') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx)); ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(-22, -1, 16, 2); ctx.fillStyle = '#e3e8ee'; ctx.beginPath(); ctx.moveTo(11, 0); ctx.lineTo(-4, -2.6); ctx.lineTo(-4, 2.6); ctx.fill(); ctx.fillStyle = '#c9a24a'; ctx.fillRect(-5, -3.5, 2, 7); ctx.fillStyle = '#5a3b26'; ctx.fillRect(-10, -1.5, 5, 3); ctx.restore(); continue; }
     if (fxDraw('orb', p.x, p.y, 34, GT * 6, 1)) continue; ctx.globalAlpha = .35; circ(p.x, p.y, 13, '#8f7dff'); ctx.globalAlpha = 1; circ(p.x, p.y, 6, '#c9c0ff'); circ(p.x, p.y, 3, '#ffffff'); }
-  engDraw(); thfDraw(); kokDraw(); wizDraw(); ultDraw(); rfxDraw(); petDraw(); drawWarpBeam();
+  if (!DBG.f) { engDraw(); thfDraw(); kokDraw(); wizDraw(); ultDraw(); rfxDraw(); petDraw(); drawWarpBeam(); }
   for (const s of shots) { if (s.size >= 6 && s.src && s.src.boss && fxDraw('fireball', s.x, s.y, s.size * 6, Math.atan2(s.vy, s.vx) + FB_ROT, 1)) continue; ctx.globalAlpha = .35; circ(s.x, s.y, s.size * 2, s.col); ctx.globalAlpha = 1; circ(s.x, s.y, s.size, s.col); }
   if (CUR === 'snow' && !HOUSE && !RAID) drawSnowfall(vw, vh, camX, camY);
   if (CUR === 'main' && !HOUSE && !RAID && !P.ending) drawAshfall(vw, vh, camX, camY);
   if (CUR === 'crypt' && !HOUSE && !RAID) drawCryptDark(vw, vh);
-  for (const p of fx) { const a = 1 - p.t / p.life; ctx.globalAlpha = p.ghost ? a * .35 : a; circ(p.x, p.y, p.size * (p.ghost ? 1 : a + .3), p.col); }
+  if (!DBG.f) for (const p of fx) { const a = 1 - p.t / p.life; ctx.globalAlpha = p.ghost ? a * .35 : a; circ(p.x, p.y, p.size * (p.ghost ? 1 : a + .3), p.col); }
   ctx.globalAlpha = 1;
   for (const t of texts) { ctx.globalAlpha = 1 - Math.max(0, t.t - .5) / .4; if (t.crit) { const sc = 1 + Math.max(0, .18 - t.t) * 3; ctx.save(); ctx.translate(t.x, t.y); ctx.scale(sc, sc); ctx.font = '900 ' + t.size + 'px ' + FDISP(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#2a0000'; ctx.strokeText(t.txt, 0, 0); ctx.fillStyle = '#ff3a2a'; ctx.fillText(t.txt, 0, 0); ctx.restore(); } else label(t.txt, t.x, t.y, t.col, t.size, 700); }
   ctx.globalAlpha = 1;
   // 어둠: 플레이어 주변만 밝게
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  drawAtmos();
-  { const zt = ZTINT[RAID ? -1 : HOUSE ? 10 : zoneAt(P.x, P.y)]; ctx.drawImage(fsCanvas('vig' + (zt ? zt.join() : ''), g => { if (zt) { g.fillStyle = `rgba(${zt[0]},${zt[1]},${zt[2]},${zt[3]})`; g.fillRect(0, 0, W, H); } const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .16, W / 2, H / 2, Math.max(W, H) * .62);
+  if (!DBG.a) drawAtmos();
+  if (!DBG.a) { const zt = ZTINT[RAID ? -1 : HOUSE ? 10 : zoneAt(P.x, P.y)]; ctx.drawImage(fsCanvas('vig' + (zt ? zt.join() : ''), g => { if (zt) { g.fillStyle = `rgba(${zt[0]},${zt[1]},${zt[2]},${zt[3]})`; g.fillRect(0, 0, W, H); } const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .16, W / 2, H / 2, Math.max(W, H) * .62);
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(.55, "rgba(10,2,4,.38)"); vg.addColorStop(1, "rgba(3,0,1,.86)");
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
     g.fillStyle = "rgba(40,10,25,.16)"; g.fillRect(0, 0, W, H); }), 0, 0, W, H); }
@@ -8496,7 +8498,16 @@ function perfGpu() { if (PERF.gpu) return PERF.gpu; try { const c = document.cre
 function perfToggle(v) { PERF.on = v == null ? !PERF.on : !!v; try { localStorage.setItem('sf_perf', PERF.on ? '1' : '0'); } catch (e) {} if (PERF.el) PERF.el.hidden = !PERF.on; PERF.acc = { n: 0, raw: 0, upd: 0, drw: 0, js: 0, max: 0, long: 0 }; PERF.t0 = 0; }
 function perfTick(raw, upd, drw, js) {
   if (!PERF.on) return;
-  if (!PERF.el) { const d = document.createElement('div'); d.id = 'perfBox'; d.innerHTML = '<button type="button" class="pfx" aria-label="성능 표시 끄기">×</button><div class="pv">측정 중…</div>'; const x = d.querySelector('.pfx'); x.addEventListener('click', e => { e.stopPropagation(); perfToggle(false); }); for (const ev of ['pointerdown', 'touchstart', 'mousedown']) x.addEventListener(ev, e => e.stopPropagation(), { passive: true }); document.body.appendChild(d); PERF.el = d; }
+  if (!PERF.el) { const d = document.createElement('div'); d.id = 'perfBox'; d.innerHTML = '<button type="button" class="pfx" aria-label="성능 표시 끄기">×</button><div class="pv">측정 중…</div>'; const x = d.querySelector('.pfx'); x.addEventListener('click', e => { e.stopPropagation(); perfToggle(false); }); for (const ev of ['pointerdown', 'touchstart', 'mousedown']) x.addEventListener(ev, e => e.stopPropagation(), { passive: true }); document.body.appendChild(d); PERF.el = d;
+    const bx = document.createElement('div'); bx.className = 'pdbg'; d.appendChild(bx);
+    const B = [['g', '바닥'], ['m', '캐릭터·몹'], ['f', '효과·입자'], ['a', '빛·안개'], ['h', '메뉴'], ['r', '해상도1배'], ['x', '그리기끔']];
+    const paint = () => { bx.innerHTML = B.map(([k, t]) => '<button type="button" data-k="' + k + '" class="' + (DBG[k] ? 'off' : '') + '">' + (DBG[k] ? '✕ ' : '') + t + '</button>').join('') + '<a href="?perf=1&gl=' + (ctx.isGL2D ? 0 : 1) + '">' + (ctx.isGL2D ? 'WebGL→끄기' : 'WebGL→켜기') + '</a>'; };
+    paint();
+    const tap = e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); e.stopPropagation(); const k = b.dataset.k; DBG[k] = !DBG[k];
+      if (k === 'r') { DBG.r = DBG.r ? 1 : 0; resize(); }
+      if (k === 'h') document.body.classList.toggle('dbgNoHud', !!DBG.h);
+      paint(); PERF.acc = { n: 0, raw: 0, upd: 0, drw: 0, js: 0, max: 0, long: 0 }; PERF.t0 = 0; };
+    bx.addEventListener('click', tap); for (const ev of ['pointerdown', 'touchstart', 'mousedown']) bx.addEventListener(ev, e => e.stopPropagation(), { passive: true }); }
   PERF.el.hidden = false;
   const A = PERF.acc; A.n++; A.raw += raw; A.upd += upd; A.drw += drw; A.js += js; A.max = Math.max(A.max, raw); if (raw > 50) A.long++;
   const now = performance.now(); if (!PERF.t0) PERF.t0 = now; if (now - PERF.t0 < 500) return;
@@ -8517,7 +8528,7 @@ function frame(now) {
   else if (!started) { GT += dt; P.walk = 0; }
   if (started && !NET.tickF) netTick(dt); NET.tickF = 0; // 컷신·창이 떠 있어도 멀티 동기화는 계속
   const pf1 = performance.now();
-  if (ZV) { const S0 = SCALE; SCALE = S0 * zvZoom(); draw(); SCALE = S0; } else if (started || !PERF_TOUCH || (window.__tf = !window.__tf)) draw(); // 폰 로그인 화면 뒤 배경은 30fps
+  if (ZV) { const S0 = SCALE; SCALE = S0 * zvZoom(); draw(); SCALE = S0; } else if (DBG.x) { } else if (started || !PERF_TOUCH || (window.__tf = !window.__tf)) draw(); // 폰 로그인 화면 뒤 배경은 30fps
   const pf2 = performance.now();
   if (started) { window.__bgmT = (window.__bgmT || 0) - dt; if (window.__bgmT <= 0) { window.__bgmT = 1.5; bgmZone(); } }
   hudT -= dt; if (hudT <= 0 && started) { hudT = .08; updHud(); drawMini(); }
