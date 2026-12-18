@@ -2,7 +2,7 @@
 <title>소울파이어</title>
 <script id="redir">if (/github\.io$/.test(location.hostname)) location.replace('https://soul-fire.onrender.com/' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>html.lowfx #title, html.lowfx #title *{animation:none!important} html.lowfx #title .embers{display:none!important}</style>
+<style>html.lowfx #title, html.lowfx #title *{animation:none!important} html.lowfx #title .embers{display:none!important} #zvBlur{display:none} body.zv #zvBlur{display:block}</style>
 <script>(function(){ try { if (!(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) return; document.documentElement.classList.add('lowfx');
   var mo = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var ad = ms[i].addedNodes; for (var j = 0; j < ad.length; j++) { var n = ad[j]; if (n.nodeType !== 1) continue; if (n.tagName === 'animate' || n.tagName === 'animateTransform') n.remove(); else if (n.querySelectorAll) n.querySelectorAll('animate,animateTransform').forEach(function (x) { x.remove(); }); } } });
   mo.observe(document.documentElement, { childList: true, subtree: true }); addEventListener('load', function () { mo.disconnect(); });
@@ -887,6 +887,12 @@ function GL2D(cv) {
   const pc = document.createElement('canvas').getContext('2d'); const COL = new Map();
   function rgba(str) {
     let c = COL.get(str); if (c) return c;
+    // 빠른 길: rgba(r,g,b,a) / rgb(r,g,b) / #rrggbb / #rgb 는 직접 읽음(캔버스 거치지 않음)
+    const m0 = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(str);
+    if (m0) c = [+m0[1], +m0[2], +m0[3], m0[4] != null ? Math.min(1, +m0[4]) : 1];
+    else if (/^#[0-9a-fA-F]{6}$/.test(str)) c = [parseInt(str.slice(1, 3), 16), parseInt(str.slice(3, 5), 16), parseInt(str.slice(5, 7), 16), 1];
+    else if (/^#[0-9a-fA-F]{3}$/.test(str)) c = [parseInt(str[1] + str[1], 16), parseInt(str[2] + str[2], 16), parseInt(str[3] + str[3], 16), 1];
+    if (c) { if (COL.size > 4000) COL.clear(); COL.set(str, c); return c; }
     pc.fillStyle = '#000'; pc.fillStyle = str; const v = pc.fillStyle;
     if (v[0] === '#') c = [parseInt(v.slice(1, 3), 16), parseInt(v.slice(3, 5), 16), parseInt(v.slice(5, 7), 16), 1];
     else { const m = v.match(/[\d.]+/g) || [0, 0, 0, 1]; c = [+m[0], +m[1], +m[2], m[3] != null ? +m[3] : 1]; }
@@ -901,12 +907,13 @@ function GL2D(cv) {
   const LUTC = new WeakMap(), LUTK = new Map(); let lutGen = 0;
   function lutOf(g) {
     let e = LUTC.get(g); if (e && e.ver === g.ver && e.gen === lutGen) return e.t;
-    let key = ''; for (const st of g.stops) key += st[0] + ':' + st[1] + '|';
+    // 투명도가 조금씩 움직이는 빛은 1/40 단위로 묶어 같은 색 띠를 재사용
+    let key = ''; for (const st of g.stops) { const c = rgba(st[1]); key += st[0] + ':' + c[0] + ',' + c[1] + ',' + c[2] + ',' + Math.round(c[3] * 40) + '|'; }
     let t = LUTK.get(key);
     if (!t) {
       if (LUTK.size >= 1500) { flush(); for (const v of LUTK.values()) gl.deleteTexture(v); LUTK.clear(); lutGen++; curGrad = null; }
       t = mkTex();
-      const N = 128, d = new Uint8Array(N * 4), st = g.stops.slice().sort((a, b) => a[0] - b[0]).map(([o, c]) => [o, rgba(c)]);
+      const N = 128, d = new Uint8Array(N * 4), st = g.stops.slice().sort((a, b) => a[0] - b[0]).map(([o, c]) => { const q = rgba(c); return [o, [q[0], q[1], q[2], Math.round(q[3] * 40) / 40]]; });
       for (let i = 0; i < N; i++) { const tt = i / (N - 1); let c;
         if (!st.length) c = [0, 0, 0, 0]; else if (tt <= st[0][0]) c = st[0][1]; else if (tt >= st[st.length - 1][0]) c = st[st.length - 1][1];
         else { let k = 0; while (k < st.length - 1 && st[k + 1][0] < tt) k++; const [o0, c0] = st[k], [o1, c1] = st[k + 1], f = o1 > o0 ? (tt - o0) / (o1 - o0) : 0; c = [0, 1, 2, 3].map(j => c0[j] + (c1[j] - c0[j]) * f); }
@@ -976,12 +983,22 @@ function GL2D(cv) {
   let subs = [], cur = null;
   const newSub = (x, y) => { cur = { p: [x, y], closed: false }; subs.push(cur); };
   const segN = (r) => Math.max(6, Math.min(80, Math.ceil(Math.sqrt(Math.abs(r) * scl()) * 3.2)));
-  function addPt(x, y) { const [X, Y] = tx(x, y); if (!cur) newSub(X, Y); else cur.p.push(X, Y); }
+  function addPt(x, y) { const [X, Y] = tx(x, y); if (!cur) newSub(X, Y); else { if (!cur.p) mat(cur); cur.p.push(X, Y); } }
+  // 완전한 원/타원은 점을 만들지 않고 기억만 함(칠하기면 원 그림 한 장으로 그림)
+  function mat(sp) { if (sp.p) return; const [CX, CY, Ux, Uy, Vx, Vy, n, s0, sw] = sp.ell, p = sp.p = new Array((n + 1) * 2);
+    for (let i = 0; i <= n; i++) { const t = s0 + sw * i / n, c = Math.cos(t), sn = Math.sin(t); p[i * 2] = CX + Ux * c + Vx * sn; p[i * 2 + 1] = CY + Uy * c + Vy * sn; } }
+  const matAll = () => { for (const sp of subs) if (!sp.p) mat(sp); };
+  let discT = null;
+  function disc() { if (discT) return discT; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 63, 0, Math.PI * 2); g.fill();
+    discT = mkTex(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); return discT; }
   function ellipsePts(x, y, rx, ry, rot, s, e, ccw) {
     let sweep = e - s; const TAU = Math.PI * 2;
     if (!ccw) { if (sweep >= TAU) sweep = TAU; else { sweep = ((sweep % TAU) + TAU) % TAU; if (sweep === 0 && e !== s) sweep = TAU; } }
     else { if (-sweep >= TAU) sweep = -TAU; else { sweep = -(((s - e) % TAU + TAU) % TAU); if (sweep === 0 && e !== s) sweep = -TAU; } }
     const n = Math.max(2, Math.ceil(segN(Math.max(rx, ry)) * Math.abs(sweep) / TAU)), cr = Math.cos(rot), sr = Math.sin(rot);
+    if (!cur && Math.abs(sweep) >= TAU - 1e-9) { const A = S.a, B = S.b, C = S.c, D = S.d, ux = rx * cr, uy = rx * sr, vx = -ry * sr, vy = ry * cr;
+      cur = { p: null, ell: [A * x + C * y + S.e, B * x + D * y + S.f, A * ux + C * uy, B * ux + D * uy, A * vx + C * vy, B * vx + D * vy, n, s, sweep], closed: false }; subs.push(cur); return; }
+    if (cur && !cur.p) mat(cur);
     const da = sweep / n, cd = Math.cos(da), sd = Math.sin(da); let c = Math.cos(s), sn = Math.sin(s);
     const A = S.a, B = S.b, C = S.c, D = S.d, E = S.e, Fv = S.f;
     for (let i = 0; i <= n; i++) { const px = c * rx, py = sn * ry, ux = x + px * cr - py * sr, uy = y + px * sr + py * cr, X = A * ux + C * uy + E, Y = B * ux + D * uy + Fv;
@@ -1132,20 +1149,28 @@ function GL2D(cv) {
     beginPath() { subs = []; cur = null; },
     moveTo(x, y) { const [X, Y] = tx(x, y); newSub(X, Y); },
     lineTo(x, y) { addPt(x, y); },
-    closePath() { if (cur) { cur.closed = true; const x = cur.p[0], y = cur.p[1]; newSub(x, y); } },
+    closePath() { if (cur) { mat(cur); cur.closed = true; const x = cur.p[0], y = cur.p[1]; newSub(x, y); } },
     rect(x, y, w, h) { this.moveTo(x, y); addPt(x + w, y); addPt(x + w, y + h); addPt(x, y + h); cur.closed = true; const p = cur.p; newSub(p[0], p[1]); },
     roundRect(x, y, w, h, r) { let rr = Array.isArray(r) ? r[0] : (r && typeof r === 'object' ? r.x : r) || 0; rr = Math.max(0, Math.min(rr, Math.abs(w) / 2, Math.abs(h) / 2)); if (!rr) return this.rect(x, y, w, h);
       const P2 = Math.PI / 2; cur = null; ellipsePts(x + w - rr, y + rr, rr, rr, 0, -P2, 0, false); ellipsePts(x + w - rr, y + h - rr, rr, rr, 0, 0, P2, false); ellipsePts(x + rr, y + h - rr, rr, rr, 0, P2, Math.PI, false); ellipsePts(x + rr, y + rr, rr, rr, 0, Math.PI, Math.PI * 1.5, false); cur.closed = true; const p = cur.p; newSub(p[0], p[1]); },
     arc(x, y, r, s, e, ccw) { if (r < 0) r = 0; ellipsePts(x, y, r, r, 0, s, e, !!ccw); },
     ellipse(x, y, rx, ry, rot, s, e, ccw) { if (rx < 0 || ry < 0) return; ellipsePts(x, y, rx, ry, rot || 0, s, e, !!ccw); },
     arcTo(x1, y1) { addPt(x1, y1); },
-    quadraticCurveTo(cx, cy, x, y) { if (!cur) { addPt(cx, cy); } const p = cur.p, I = inv(); const px = p[p.length - 2], py = p[p.length - 1]; const sx = I[0] * px + I[2] * py + I[4], sy = I[1] * px + I[3] * py + I[5];
+    quadraticCurveTo(cx, cy, x, y) { if (cur) mat(cur); if (!cur) { addPt(cx, cy); } const p = cur.p, I = inv(); const px = p[p.length - 2], py = p[p.length - 1]; const sx = I[0] * px + I[2] * py + I[4], sy = I[1] * px + I[3] * py + I[5];
       const n = 10; for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; addPt(u * u * sx + 2 * u * t * cx + t * t * x, u * u * sy + 2 * u * t * cy + t * t * y); } },
-    bezierCurveTo(c1x, c1y, c2x, c2y, x, y) { if (!cur) addPt(c1x, c1y); const p = cur.p, I = inv(); const px = p[p.length - 2], py = p[p.length - 1]; const sx = I[0] * px + I[2] * py + I[4], sy = I[1] * px + I[3] * py + I[5];
+    bezierCurveTo(c1x, c1y, c2x, c2y, x, y) { if (cur) mat(cur); if (!cur) addPt(c1x, c1y); const p = cur.p, I = inv(); const px = p[p.length - 2], py = p[p.length - 1]; const sx = I[0] * px + I[2] * py + I[4], sy = I[1] * px + I[3] * py + I[5];
       const n = 14; for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; addPt(u * u * u * sx + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * x, u * u * u * sy + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * y); } },
-    fill() { const out = []; for (const sp of subs) triangulate(sp.p, out); emitTris(out, style(S.fs)); },
-    stroke() { const out = [], w = S.lw * scl(); for (const sp of subs) for (const [p, cl] of dashSplit(sp.p, sp.closed)) strokeTris(p, cl, w, out); emitTris(out, style(S.ss)); },
-    clip() { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const sp of subs) for (let i = 0; i < sp.p.length; i += 2) { x0 = Math.min(x0, sp.p[i]); x1 = Math.max(x1, sp.p[i]); y0 = Math.min(y0, sp.p[i + 1]); y1 = Math.max(y1, sp.p[i + 1]); }
+    fill() {
+      const sty = style(S.fs);
+      if (sty.mode === 0 && subs.length && subs.every(sp => !sp.p)) { setState(0); const T = disc(), k = 64 / 63;
+        for (const sp of subs) { const [CX, CY, Ux0, Uy0, Vx0, Vy0] = sp.ell, Ux = Ux0 * k, Uy = Uy0 * k, Vx = Vx0 * k, Vy = Vy0 * k; room(6); const sl = slotOf(T), col = sty.col;
+          if (UPS.fill != null) UPS.fill += Math.abs(Ux * Vy - Uy * Vx) * 4;
+          vtx(CX - Ux - Vx, CY - Uy - Vy, 0, 0, sl, col); vtx(CX + Ux - Vx, CY + Uy - Vy, 1, 0, sl, col); vtx(CX + Ux + Vx, CY + Uy + Vy, 1, 1, sl, col);
+          vtx(CX - Ux - Vx, CY - Uy - Vy, 0, 0, sl, col); vtx(CX + Ux + Vx, CY + Uy + Vy, 1, 1, sl, col); vtx(CX - Ux + Vx, CY - Uy + Vy, 0, 1, sl, col); }
+        return; }
+      matAll(); const out = []; for (const sp of subs) triangulate(sp.p, out); emitTris(out, sty); },
+    stroke() { matAll(); const out = [], w = S.lw * scl(); for (const sp of subs) for (const [p, cl] of dashSplit(sp.p, sp.closed)) strokeTris(p, cl, w, out); emitTris(out, style(S.ss)); },
+    clip() { matAll(); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const sp of subs) for (let i = 0; i < sp.p.length; i += 2) { x0 = Math.min(x0, sp.p[i]); x1 = Math.max(x1, sp.p[i]); y0 = Math.min(y0, sp.p[i + 1]); y1 = Math.max(y1, sp.p[i + 1]); }
       if (S.clip) { x0 = Math.max(x0, S.clip[0]); y0 = Math.max(y0, S.clip[1]); x1 = Math.min(x1, S.clip[2]); y1 = Math.min(y1, S.clip[3]); }
       S.clip = [Math.floor(x0), Math.floor(y0), Math.ceil(x1), Math.ceil(y1)]; },
     fillRect(x, y, w, h) {
