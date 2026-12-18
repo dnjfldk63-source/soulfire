@@ -2,6 +2,11 @@
 <title>소울파이어</title>
 <script id="redir">if (/github\.io$/.test(location.hostname)) location.replace('https://soul-fire.onrender.com/' + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>html.lowfx #title, html.lowfx #title *{animation:none!important} html.lowfx #title .embers{display:none!important}</style>
+<script>(function(){ try { if (!(matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0)) return; document.documentElement.classList.add('lowfx');
+  var mo = new MutationObserver(function (ms) { for (var i = 0; i < ms.length; i++) { var ad = ms[i].addedNodes; for (var j = 0; j < ad.length; j++) { var n = ad[j]; if (n.nodeType !== 1) continue; if (n.tagName === 'animate' || n.tagName === 'animateTransform') n.remove(); else if (n.querySelectorAll) n.querySelectorAll('animate,animateTransform').forEach(function (x) { x.remove(); }); } } });
+  mo.observe(document.documentElement, { childList: true, subtree: true }); addEventListener('load', function () { mo.disconnect(); });
+} catch (e) { } })();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@600;800;900&family=Noto+Serif+KR:wght@400;600;700&family=Cinzel:wght@600;800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -1177,24 +1182,8 @@ const TOUCH = matchMedia('(pointer:coarse)').matches;
 if (TOUCH) document.body.classList.add('touch');
 let W = 0, H = 0, DPR = 1, SCALE = 1, MINI = 150;
 var PERF_TOUCH = (() => { try { return matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0; } catch (e) { return false; } })();
-var PERF_CAP = 1.5;
-if (PERF_TOUCH) { // 폰: 로그인 화면 장식 애니메이션 멈춤(필터 재계산이 무거움)
-  try { const st = document.createElement('style'); st.textContent = 'body.lowfx #title, body.lowfx #title *{animation:none!important} body.lowfx #title .embers{display:none}'; document.head.appendChild(st); document.body.classList.add('lowfx'); document.querySelectorAll('#title svg').forEach(v => v.pauseAnimations && v.pauseAnimations()); } catch (e) { }
-}
-// 프레임 감시: 4초 평균이 26ms(약 38fps)보다 느리면 해상도 한 단계 낮춤, 12ms보다 빠르게 20초 유지되면 한 단계 올림
-(() => { let t = performance.now(), acc = 0, n = 0, good = 0;
-  const steps = [1, 1.25, 1.5];
-  const loop = () => { const now = performance.now(), dt = now - t; t = now;
-    if (dt < 250 && !document.hidden) { acc += dt; n++; }
-    if (acc > 4000) { const avg = acc / n; acc = 0; n = 0;
-      const i = steps.indexOf(PERF_CAP);
-      if (avg > 26 && i > 0) { PERF_CAP = steps[i - 1]; good = 0; resize(); }
-      else if (avg < 12 && i < steps.length - 1 && (window.devicePixelRatio || 1) > PERF_CAP) { if (++good >= 5) { PERF_CAP = steps[i + 1]; good = 0; resize(); } }
-      else good = 0; }
-    requestAnimationFrame(loop); };
-  requestAnimationFrame(loop); })();
 function resize() {
-  DPR = Math.min(PERF_CAP, 1.5, window.devicePixelRatio || 1);
+  DPR = Math.min(1.5, window.devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   SCALE = Math.min(W, H) < 560 ? 0.8 : 1;
