@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FPS 측정</title><style>body{margin:0;background:#111;color:#eee;font:16px/1.6 sans-serif;padding:16px}b{font-size:40px;color:#7f7}#d{width:40px;height:40px;background:#f80;border-radius:50%;position:relative}</style></head>
+<body><div>게임 없이 브라우저만 돌리는 빈 화면이에요. 10초쯤 그대로 두세요.</div>
+<div>빈 화면 FPS: <b id="f">-</b></div><div id="x"></div><div id="d"></div>
+<script>
+let n=0,t0=performance.now(),last=t0,mx=0;const f=document.getElementById('f'),d=document.getElementById('d'),x=document.getElementById('x');
+function loop(now){n++;mx=Math.max(mx,now-last);last=now;d.style.left=(Math.sin(now/400)*120+120)+'px';
+ if(now-t0>=1000){f.textContent=Math.round(n*1000/(now-t0));x.textContent='가장 긴 프레임 '+mx.toFixed(1)+'ms · 화면 배율 '+devicePixelRatio+' · '+navigator.userAgent;n=0;t0=now;mx=0}
+ requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></body></html>
